@@ -316,13 +316,7 @@
         </div>
         <div class="field">
           <label for="catInput">분류</label>
-          <select id="catInput">
-            <option value="가방">가방</option>
-            <option value="노트북 · 전자기기">노트북 · 전자기기</option>
-            <option value="뷰티 · 생활">뷰티 · 생활</option>
-            <option value="의류 · 잡화">의류 · 잡화</option>
-            <option value="기타">기타</option>
-          </select>
+          <select id="catInput"></select>
         </div>
         <div class="field">
           <label for="statusInput">상태</label>
@@ -332,6 +326,10 @@
             <option value="보류/제외">보류/제외</option>
             <option value="구매 완료">구매 완료</option>
           </select>
+        </div>
+        <div class="field full" id="customCatField" hidden>
+          <label for="customCatInput">새 분류 이름</label>
+          <input type="text" class="input" id="customCatInput" placeholder="예: 운동 · 취미" />
         </div>
         <div class="field full">
           <label for="noteInput">메모 (선택)</label>
@@ -393,7 +391,7 @@
       const CONTENTS_URL = `https://api.github.com/repos/${OWNER}/${REPO}/contents/data.json`;
       const TOKEN_KEY = 'my_wishlist_admin_token_v1';
       const ADMIN_BOX = {"salt":"IrwvNdJ17KR1Pt/VyCOZKg==","iv":"MR8KouSVL6rzso7+","data":"zipzRmj5chAQtsY6SK8foIYNBjp2E8rZoX6O+yb2c4Ru3X78A1TRm/JgEwmVk9utWry1IqYD+US+5jDsT5rSymwE04QfuDzkN6ng5H400NwVh5+0RMMpVYuuorluvQFS9C2Xt5ZLiOCVzffIZw==","iterations":250000};
-      const CATEGORIES = ['가방', '노트북 · 전자기기', '뷰티 · 생활', '의류 · 잡화', '기타'];
+      const BASE_CATEGORIES = ['가방', '노트북 · 전자기기', '뷰티 · 생활', '의류 · 잡화', '기타'];
 
       let items = [];
       let fileSha = null;
@@ -526,7 +524,28 @@
         } catch (e) {
           showToast('목록을 불러오지 못했습니다.');
         }
+        renderTabs();
+        renderCategorySelect();
         renderList();
+      }
+
+      function getAllCategories() {
+        const list = [...BASE_CATEGORIES];
+        for (const it of items) {
+          if (it.category && !list.includes(it.category)) list.push(it.category);
+        }
+        return list;
+      }
+
+      function renderCategorySelect() {
+        const sel = document.getElementById('catInput');
+        const prev = sel.value;
+        const cats = getAllCategories();
+        sel.innerHTML =
+          cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
+          '<option value="__custom__">+ 새 분류 직접 입력</option>';
+        if (prev && (cats.includes(prev) || prev === '__custom__')) sel.value = prev;
+        document.getElementById('customCatField').hidden = sel.value !== '__custom__';
       }
 
       function updateAdminUi() {
@@ -538,8 +557,9 @@
 
       function renderTabs() {
         const el = document.getElementById('tabs');
+        const cats = getAllCategories();
         const all = `<button type="button" class="tab-btn ${activeCat === 'all' ? 'active' : ''}" data-cat="all">전체</button>`;
-        el.innerHTML = all + CATEGORIES.map((c) => `<button type="button" class="tab-btn ${activeCat === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+        el.innerHTML = all + cats.map((c) => `<button type="button" class="tab-btn ${activeCat === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
       }
 
       function renderList() {
@@ -578,17 +598,36 @@
           .join('');
       }
 
+      document.getElementById('catInput').addEventListener('change', (e) => {
+        const isCustom = e.target.value === '__custom__';
+        document.getElementById('customCatField').hidden = !isCustom;
+        if (isCustom) document.getElementById('customCatInput').focus();
+      });
+
       document.getElementById('addForm').addEventListener('submit', (e) => {
         e.preventDefault();
         if (!isAdmin) return;
         const name = document.getElementById('nameInput').value.trim();
-        const category = document.getElementById('catInput').value;
+        let category = document.getElementById('catInput').value;
+        if (category === '__custom__') {
+          category = document.getElementById('customCatInput').value.trim();
+          if (!category) {
+            showToast('새 분류 이름을 입력해 주세요.');
+            document.getElementById('customCatInput').focus();
+            return;
+          }
+        }
         const status = document.getElementById('statusInput').value;
         const note = document.getElementById('noteInput').value.trim();
         if (!name) return;
         items.unshift({ id: 'wl_' + Date.now().toString(36), name, category, status, note });
         document.getElementById('nameInput').value = '';
         document.getElementById('noteInput').value = '';
+        document.getElementById('customCatInput').value = '';
+        renderTabs();
+        renderCategorySelect();
+        document.getElementById('catInput').value = category;
+        document.getElementById('customCatField').hidden = true;
         commitToGitHub(`"${name}" 추가`);
       });
 
@@ -670,6 +709,7 @@
         isAdmin = true;
       }
       renderTabs();
+      renderCategorySelect();
       updateAdminUi();
       loadItems();
     })();
