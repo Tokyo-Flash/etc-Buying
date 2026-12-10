@@ -353,9 +353,9 @@
   </div>
 
   <div class="modal-backdrop" id="deleteModalBackdrop">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
       <div class="modal-header">
-        <h3>🗑️ 항목 삭제</h3>
+        <h3 id="deleteModalTitle">🗑️ 항목 삭제</h3>
         <button type="button" class="btn btn-sm" id="closeDeleteModalBtn">닫기</button>
       </div>
       <p id="deleteConfirmText" style="font-size: 0.9rem; margin: 0 0 16px;"></p>
@@ -367,9 +367,9 @@
   </div>
 
   <div class="modal-backdrop" id="adminModalBackdrop">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
       <div class="modal-header">
-        <h3>🔐 관리자 잠금 해제</h3>
+        <h3 id="adminModalTitle">🔐 관리자 잠금 해제</h3>
         <button type="button" class="btn btn-sm" id="closeAdminModalBtn">닫기</button>
       </div>
       <form id="adminForm">
@@ -382,6 +382,24 @@
           <button type="submit" class="btn btn-primary">잠금 해제</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="linkModalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="linkModalTitle">
+      <div class="modal-header">
+        <h3 id="linkModalTitle">🔗 상품 링크 수정</h3>
+        <button type="button" class="btn btn-sm" id="closeLinkModalBtn">닫기</button>
+      </div>
+      <p id="linkModalText" style="font-size: 0.9rem; margin: 0 0 12px;"></p>
+      <div class="field">
+        <label for="linkUrlInput">상품 링크 (https://...)</label>
+        <input type="url" class="input" id="linkUrlInput" placeholder="https://..." inputmode="url" />
+      </div>
+      <div style="margin-top: 14px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn" id="cancelLinkBtn">취소</button>
+        <button type="button" class="btn btn-primary" id="saveLinkBtn">저장</button>
+      </div>
     </div>
   </div>
 
@@ -407,6 +425,7 @@
       let activeCat = 'all';
       let query = '';
       let pendingDeleteId = null;
+      let pendingLinkId = null;
       let toastTimer = null;
 
       function b64ToBytes(b64) {
@@ -445,6 +464,33 @@
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
         return window.btoa(bin);
       }
+
+      // 모달 접근성: 열 때 포커스를 모달 안으로, 닫을 때 원래 위치로 되돌린다.
+      let lastFocusedBeforeModal = null;
+      function openModal(backdropId) {
+        const backdrop = document.getElementById(backdropId);
+        if (!backdrop) return;
+        lastFocusedBeforeModal = document.activeElement;
+        backdrop.classList.add('open');
+        const focusable = backdrop.querySelector('input, button:not([hidden])');
+        if (focusable) focusable.focus();
+      }
+      function closeModal(backdropId) {
+        const backdrop = document.getElementById(backdropId);
+        if (!backdrop) return;
+        backdrop.classList.remove('open');
+        if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) {
+          lastFocusedBeforeModal.focus();
+          lastFocusedBeforeModal = null;
+        }
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        ['deleteModalBackdrop', 'adminModalBackdrop', 'linkModalBackdrop'].forEach((id) => {
+          const backdrop = document.getElementById(id);
+          if (backdrop && backdrop.classList.contains('open')) closeModal(id);
+        });
+      });
 
       function showToast(msg) {
         const el = document.getElementById('toast');
@@ -524,8 +570,8 @@
 
       async function loadItems() {
         try {
-          let res = await fetch(`${CONTENTS_URL}?t=${Date.now()}`, { headers: authHeaders({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
-          if (!res.ok) res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+          let res = await fetch(CONTENTS_URL, { headers: authHeaders({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
+          if (!res.ok) res = await fetch('./data.json', { cache: 'no-store' });
           items = await res.json();
           if (Array.isArray(items)) lastSavedItems = JSON.parse(JSON.stringify(items));
           dataLoaded = true;
@@ -659,13 +705,24 @@
         renderList();
       });
 
-      document.getElementById('closeDeleteModalBtn').addEventListener('click', () => document.getElementById('deleteModalBackdrop').classList.remove('open'));
-      document.getElementById('cancelDeleteBtn').addEventListener('click', () => document.getElementById('deleteModalBackdrop').classList.remove('open'));
+      document.getElementById('closeDeleteModalBtn').addEventListener('click', () => closeModal('deleteModalBackdrop'));
+      document.getElementById('cancelDeleteBtn').addEventListener('click', () => closeModal('deleteModalBackdrop'));
+      document.getElementById('closeLinkModalBtn').addEventListener('click', () => { pendingLinkId = null; closeModal('linkModalBackdrop'); });
+      document.getElementById('cancelLinkBtn').addEventListener('click', () => { pendingLinkId = null; closeModal('linkModalBackdrop'); });
+      document.getElementById('saveLinkBtn').addEventListener('click', () => {
+        if (!isAdmin || !pendingLinkId) return;
+        const t = items.find((i) => i.id === pendingLinkId);
+        pendingLinkId = null;
+        closeModal('linkModalBackdrop');
+        if (!t) return;
+        t.url = document.getElementById('linkUrlInput').value.trim();
+        commitToGitHub(`"${t.name}" 링크 수정`);
+      });
       document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
         if (!isAdmin || !pendingDeleteId) return;
         const t = items.find((i) => i.id === pendingDeleteId);
         pendingDeleteId = null;
-        document.getElementById('deleteModalBackdrop').classList.remove('open');
+        closeModal('deleteModalBackdrop');
         if (!t) return;
         items = items.filter((i) => i.id !== t.id);
         commitToGitHub(`"${t.name}" 삭제`);
@@ -676,10 +733,10 @@
         if (editLinkBtn && isAdmin) {
           const t = items.find((i) => i.id === editLinkBtn.dataset.id);
           if (!t) return;
-          const nextUrl = window.prompt(`'${t.name}' 상품 링크 (https://...)`, t.url || '');
-          if (nextUrl === null) return;
-          t.url = nextUrl.trim();
-          commitToGitHub(`"${t.name}" 링크 수정`);
+          pendingLinkId = t.id;
+          document.getElementById('linkModalText').textContent = `'${t.name}' 상품 링크를 입력하세요.`;
+          document.getElementById('linkUrlInput').value = t.url || '';
+          openModal('linkModalBackdrop');
           return;
         }
         const toggleBtn = e.target.closest('.toggle-bought-btn');
@@ -696,15 +753,15 @@
           if (!t) return;
           pendingDeleteId = t.id;
           document.getElementById('deleteConfirmText').textContent = `'${t.name}' 항목을 삭제할까요?`;
-          document.getElementById('deleteModalBackdrop').classList.add('open');
+          openModal('deleteModalBackdrop');
         }
       });
 
       document.getElementById('adminBtn').addEventListener('click', () => {
         document.getElementById('adminErrorMsg').textContent = '';
-        document.getElementById('adminModalBackdrop').classList.add('open');
+        openModal('adminModalBackdrop');
       });
-      document.getElementById('closeAdminModalBtn').addEventListener('click', () => document.getElementById('adminModalBackdrop').classList.remove('open'));
+      document.getElementById('closeAdminModalBtn').addEventListener('click', () => closeModal('adminModalBackdrop'));
       document.getElementById('adminForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -713,7 +770,7 @@
           isAdmin = true;
           localStorage.setItem(TOKEN_KEY, token);
           document.getElementById('adminPasswordInput').value = '';
-          document.getElementById('adminModalBackdrop').classList.remove('open');
+          closeModal('adminModalBackdrop');
           updateAdminUi();
           await loadItems();
           showToast('관리자 모드로 연결되었습니다.');
