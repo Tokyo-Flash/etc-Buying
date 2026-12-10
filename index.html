@@ -581,12 +581,18 @@
         listEl.innerHTML = filtered
           .map((it) => {
             const isBought = it.status === '구매 완료';
+            const safeUrl = /^https?:\/\//i.test(String(it.url || '').trim()) ? String(it.url).trim() : '';
+            const linkBtn = safeUrl
+              ? `<a class="btn btn-sm" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener">링크 ↗</a>`
+              : '';
             const actions = isAdmin
               ? `<div class="actions">
+                   ${linkBtn}
+                   <button type="button" class="btn btn-sm edit-link-btn" data-id="${escapeHtml(it.id)}">${safeUrl ? '링크 수정' : '🔗 링크'}</button>
                    <button type="button" class="btn btn-sm toggle-bought-btn" data-id="${escapeHtml(it.id)}">${isBought ? '되돌리기' : '완료'}</button>
                    <button type="button" class="btn btn-sm btn-danger delete-btn" data-id="${escapeHtml(it.id)}">삭제</button>
                  </div>`
-              : '';
+              : (linkBtn ? `<div class="actions">${linkBtn}</div>` : '');
             return `
               <div class="item-card ${isBought ? 'bought' : ''}">
                 <div>
@@ -663,6 +669,16 @@
       });
 
       document.addEventListener('click', (e) => {
+        const editLinkBtn = e.target.closest('.edit-link-btn');
+        if (editLinkBtn && isAdmin) {
+          const t = items.find((i) => i.id === editLinkBtn.dataset.id);
+          if (!t) return;
+          const nextUrl = window.prompt(`'${t.name}' 상품 링크 (https://...)`, t.url || '');
+          if (nextUrl === null) return;
+          t.url = nextUrl.trim();
+          commitToGitHub(`"${t.name}" 링크 수정`);
+          return;
+        }
         const toggleBtn = e.target.closest('.toggle-bought-btn');
         if (toggleBtn && isAdmin) {
           const t = items.find((i) => i.id === toggleBtn.dataset.id);
