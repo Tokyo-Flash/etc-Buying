@@ -496,13 +496,18 @@
         document.getElementById('syncStatus').textContent = '동기화 중...';
         try {
           await pushItems();
+          lastSavedItems = JSON.parse(JSON.stringify(items));
           document.getElementById('syncStatus').textContent = 'GitHub 저장 완료!';
           document.getElementById('syncStatus').className = 'sync-status ok';
           showToast(`${label} · 저장 완료!`);
         } catch (err) {
+          items = JSON.parse(JSON.stringify(lastSavedItems));
+          renderTabs();
+          renderCategorySelect();
+          renderList();
           document.getElementById('syncStatus').textContent = `저장 실패: ${err.message}`;
           document.getElementById('syncStatus').className = 'sync-status error';
-          showToast(`저장 실패: ${err.message}`);
+          showToast(`저장 실패(되돌림): ${err.message}`);
         } finally {
           syncing = false;
           if (commitQueued) {
@@ -519,6 +524,7 @@
           let res = await fetch(`${CONTENTS_URL}?t=${Date.now()}`, { headers: authHeaders({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
           if (!res.ok) res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
           items = await res.json();
+          if (Array.isArray(items)) lastSavedItems = JSON.parse(JSON.stringify(items));
           dataLoaded = true;
           if (isAdmin) fetchRemoteSha().catch(() => {});
         } catch (e) {
