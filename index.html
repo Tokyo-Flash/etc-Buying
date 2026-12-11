@@ -415,6 +415,7 @@
       const BASE_CATEGORIES = ['가방', '노트북 · 전자기기', '뷰티 · 생활', '의류 · 잡화', '기타'];
 
       let items = [];
+      let lastSavedItems = [];
       let fileSha = null;
       let adminToken = '';
       let isAdmin = false;
@@ -535,7 +536,11 @@
 
       async function commitToGitHub(label) {
         renderList();
-        if (!isAdmin || !dataLoaded) return;
+        if (!isAdmin) return;
+        if (!dataLoaded) {
+          showToast('목록을 불러오지 못해 저장할 수 없습니다. 새로고침 후 다시 시도해 주세요.');
+          return;
+        }
         if (syncing) {
           commitQueued = true;
           queuedLabel = label;
@@ -569,15 +574,20 @@
       }
 
       async function loadItems() {
+        dataLoaded = false;
         try {
           let res = await fetch(CONTENTS_URL, { headers: authHeaders({ Accept: 'application/vnd.github.raw+json' }), cache: 'no-store' });
           if (!res.ok) res = await fetch('./data.json', { cache: 'no-store' });
-          items = await res.json();
-          if (Array.isArray(items)) lastSavedItems = JSON.parse(JSON.stringify(items));
+          if (!res.ok) throw new Error('목록을 불러오지 못했습니다 (' + res.status + ')');
+          const parsed = await res.json();
+          if (!Array.isArray(parsed)) throw new Error('구매 목록 data.json 형식이 올바르지 않습니다.');
+          items = parsed;
+          lastSavedItems = JSON.parse(JSON.stringify(items));
           dataLoaded = true;
           if (isAdmin) fetchRemoteSha().catch(() => {});
         } catch (e) {
-          showToast('목록을 불러오지 못했습니다.');
+          dataLoaded = false;
+          showToast(e && e.message ? e.message : '목록을 불러오지 못했습니다.');
         }
         renderTabs();
         renderCategorySelect();
@@ -623,6 +633,10 @@
           (it) => (activeCat === 'all' || it.category === activeCat) && (!q || `${it.name} ${it.note || ''} ${it.category}`.toLowerCase().includes(q))
         );
         const listEl = document.getElementById('itemList');
+        if (!dataLoaded) {
+          listEl.innerHTML = '<div class="panel" role="alert" style="text-align:center;color:var(--text-muted);">목록을 불러오지 못했습니다. 네트워크를 확인한 뒤 새로고침해 주세요.</div>';
+          return;
+        }
         if (filtered.length === 0) {
           listEl.innerHTML = '<div class="panel" style="text-align:center;color:var(--text-muted);">항목이 없습니다.</div>';
           return;
