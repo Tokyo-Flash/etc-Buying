@@ -54,5 +54,29 @@
     "note": "87키 · 숫자판 없음 · 기계식 갈축 · 37,800원부터",
     "status": "살 것",
     "url": "https://prod.danawa.com/info/?cate=112782&pcode=11063505"
+  },
+  {
+    "id": "wl_8",
+    "category": "가구 · 생활",
+    "name": "해든오피스가구 일자형 탑 책상 아카시아 1600×800",
+    "note": "공부용 · 서랍 제외 111,130원 + 배송비 20,000원 = 131,130원",
+    "status": "후보",
+    "url": "https://item.gmarket.co.kr/Item?goodscode=2212883438"
+  },
+  {
+    "id": "wl_9",
+    "category": "가구 · 생활",
+    "name": "해든오피스가구 일자형 탑 책상 아카시아 1800×800",
+    "note": "공부용 · 서랍 제외 117,130원 + 배송비 20,000원 = 137,130원",
+    "status": "후보",
+    "url": "https://item.gmarket.co.kr/Item?goodscode=2212883438"
+  },
+  {
+    "id": "wl_10",
+    "category": "가구 · 생활",
+    "name": "해든오피스가구 목재 이동서랍 아카시아",
+    "note": "보급형 59,130원 · 고급형 69,130원 · 책상과 함께 주문 시 배송비 총 40,000원",
+    "status": "후보",
+    "url": "https://item.gmarket.co.kr/Item?goodscode=2212883438"
   }
 ]
